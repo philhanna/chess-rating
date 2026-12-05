@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] - 2026-12-05
+- Fixed Chess.com requests failing with 403 Forbidden by sending a plain `User-Agent`.
+- Changed `-v` to be an alias for `--json`; use `--verbose` for plain-text output with additional metadata.
+- Documented how to run Docker Compose from another directory.
+
 ## [1.11.0] - 2026-09-06
 - Added cross-platform Docker support.
 - Removed SQLite rating-history logging and the `rating history` command.
