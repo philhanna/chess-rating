@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+- Rewrote the application in Rust; build and install it with Cargo instead of pip.
+- Added `--version`.
+- Added a 30-second timeout to HTTP requests.
+- Replaced Python tracebacks with one-line error messages.
+- Sorted the `extras` keys in JSON output.
+- Changed the default configuration location on Windows to `%APPDATA%\chess-rating\.env`, as the README describes.
+- Removed `rating.bat`, the coverage scripts and `python -m rating`.
+
 ## [1.12.0] - 2026-12-05
 - Fixed Chess.com requests failing with 403 Forbidden by sending a plain `User-Agent`.
 - Changed `-v` to be an alias for `--json`; use `--verbose` for plain-text output with additional metadata.

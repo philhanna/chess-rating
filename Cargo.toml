@@ -1,0 +1,30 @@
+[package]
+name = "chess-rating"
+version = "1.12.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Phil Hanna <ph1204@gmail.com>"]
+description = "Chess rating"
+license = "MIT"
+readme = "README.md"
+publish = false
+
+[[bin]]
+name = "rating"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+dirs = "7.0.0"
+percent-encoding = "2.3.2"
+scraper = "0.29.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+ureq = "3.6.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dev-dependencies]
+tempfile = "3.27.0"

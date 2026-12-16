@@ -1,28 +1,15 @@
 # Chess rating
 
-A Python command-line tool that retrieves and prints the chess rating of a person from the specified ratings platform.
+A command-line tool, written in Rust, that retrieves and prints the chess rating of a person from the specified ratings platform.
 
 ## Setup
 
-Clone this repository and change directory into its root,
-then create a Python virtual environment in which to run it:
+Install a [Rust toolchain](https://rustup.rs) (1.85 or later), then clone this
+repository and change directory into its root:
 
 ```bash
 git clone git@github.com:philhanna/chess-rating.git
 cd chess-rating
-python -m venv .venv
-```
-
-Activate the environment:
-
-```bash
-source .venv/bin/activate
-```
-
-On Windows PowerShell use:
-
-```powershell
-.venv\Scripts\Activate.ps1
 ```
 
 Copy the sample environment file `sample.env` into the configuration
@@ -41,24 +28,18 @@ CHESS_DEFAULT_USER=pehanna7
 FIDE_DEFAULT_USER=30976537
 ```
 
-Install the package and its runtime dependencies with:
+A value may contain spaces, as in `USCF_DEFAULT_USER=Phil Hanna`.
+
+Build and install the `rating` command into Cargo's binary directory
+(`~/.cargo/bin`, which must be on your `PATH`):
 
 ```bash
-python -m pip install -e .
-```
-_note the "." after the -e option!_
-
-After installation, the CLI is available as:
-
-```bash
+cargo install --path . --locked
 rating --help
 ```
 
-On Windows, if your shell has not refreshed its `PATH` yet, you can also run:
-
-```powershell
-.venv\Scripts\rating.exe --help
-```
+To run it from the source tree without installing, use `cargo run --`, for
+example `cargo run -- -l --rapid some_lichess_user`.
 
 ## Running with Docker
 
@@ -128,8 +109,6 @@ docker run --rm `
 
 ## Running the CLI
 
-Use the installed console script:
-
 ```bash
 rating -u some_uscf_id
 rating -l --rapid some_lichess_user
@@ -147,38 +126,34 @@ The rating selector applies to the normal single-value output. `-j`, `-v`, and
 `--json` display the full normalized profile as JSON, while `--verbose`
 displays it as plain text with additional metadata.
 
-You can still run the module directly with `python -m rating`, but the packaged command is the preferred entry point. The main CLI implementation lives in `rating.application.rating`, while `rating.__main__` remains a thin compatibility wrapper.
+For USCF, the player may be a member ID or a name. If a name matches more than
+one member, the candidates are listed so you can rerun with an ID.
 
 ## How to call
 ```
-usage: rating [-h] [-j] [--verbose]
-              [--standard | --rapid | --blitz | --bullet | --correspondence]
-              (-u | -l | -c | -f)
-              [player]
+Usage: rating [OPTIONS] <--uscf|--lichess|--chess|--fide> [PLAYER]
+       rating <COMMAND>
 
-Fetches and prints a players's chess rating from USCF, FIDE, Lichess, or Chess.com.
+Commands:
+  config  Print the active configuration file path and its contents
 
-Special commands:
-  rating config
-    Print the active configuration file path and its contents.
+Arguments:
+  [PLAYER]  The player's ID or name
 
-positional arguments:
-  player            The player's ID or name.
-
-options:
-  -h, --help        show this help message and exit
-  -j, -v, --json    Create JSON output
-  --verbose         Include additional metadata (e.g. source URL) in plain-
-                    text output
-  --standard        Use the standard rating (default except for Chess.com)
-  --rapid           Use the rapid rating (default for Chess.com)
-  --blitz           Use the blitz rating
-  --bullet          Use the bullet rating
-  --correspondence  Use the correspondence rating
-  -u, --uscf        Use USCF platform
-  -l, --lichess     Use Lichess platform
-  -c, --chess       Use chess.com platform
-  -f, --fide        Use FIDE platform
+Options:
+  -j, --json            Create JSON output [alias: -v]
+      --verbose         Print every rating and its metadata as plain text
+      --standard        Use the standard rating (default except for Chess.com)
+      --rapid           Use the rapid rating (default for Chess.com)
+      --blitz           Use the blitz rating
+      --bullet          Use the bullet rating
+      --correspondence  Use the correspondence rating
+  -u, --uscf            Use USCF platform
+  -l, --lichess         Use Lichess platform
+  -c, --chess           Use chess.com platform
+  -f, --fide            Use FIDE platform
+  -h, --help            Print help
+  -V, --version         Print version
 ```
 
 One source flag is required for rating lookups. For example, use `rating --uscf 12910923`
@@ -186,6 +161,17 @@ rather than relying on an implicit default source.
 
 Run `rating config` to print the active configuration file's path and its
 contents.
+
+## Development
+
+```bash
+cargo test                        # unit and CLI tests, no network
+cargo test -- --ignored           # system tests against the real services
+cargo clippy --all-targets -- -D warnings
+cargo fmt
+```
+
+See [docs/overview.md](docs/overview.md) for the layout of the code.
 
 ## Chess.com
 Data from chess.com is obtained using this URL:
@@ -330,7 +316,7 @@ item, it extracts:
 - `items[0].endDate` -> `metadata.as_of`
 
 For more detail on this payload shape, see
-[docs/uscf_sections.md](/home/saspeh/dev/python/chess-rating/docs/uscf_sections.md).
+[docs/uscf_sections.md](docs/uscf_sections.md).
 
 ## FIDE
 Data from FIDE is obtained using this URL:

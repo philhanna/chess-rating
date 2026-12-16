@@ -1,16 +1,6 @@
 .git
 .gitignore
-.coverage
-.pytest_cache
-.venv
 .vscode
-__pycache__
-*.egg-info
-*.py[cod]
-build
-dist
+target
 docs
-tests
 sample.env
-with_coverage.*
-rating.bat

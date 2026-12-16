@@ -1,5 +1,9 @@
 # Running Chess Rating in a Browser with Pyodide
 
+> **Outdated:** this plan was written for the earlier Python implementation. A
+> browser build of the Rust code would target WebAssembly instead of Pyodide.
+> The CORS analysis still applies.
+
 ## Goal
 
 Run the existing `rating` lookup logic in a browser tab via

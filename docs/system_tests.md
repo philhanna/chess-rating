@@ -1,47 +1,24 @@
 # System Tests
 
-System tests live in `tests/test_live.py` and are marked `@pytest.mark.system`. They invoke `python -m rating` as a subprocess and make real network calls, so they are excluded from the default test run.
+System tests live in `tests/live.rs`. They run the built `rating` binary and make
+real network calls, so they are marked `#[ignore]` and skipped by default.
 
 ## Running tests
 
 ```bash
-pytest                  # unit tests only (system tests excluded by default)
-pytest -m system        # system tests only
-pytest -m ""            # all tests, including system tests
+cargo test                        # unit and CLI tests only
+cargo test -- --ignored           # system tests only
+cargo test -- --include-ignored   # everything
 ```
 
-The exclusion is enforced by `addopts = '-m "not system"'` in `[tool.pytest.ini_options]` in `pyproject.toml`.
+They need a configuration file at the usual location (see the README).
 
-## What the system tests cover
+## What they cover
 
-Each test in `test_live.py` runs the CLI as a subprocess and checks the return code and output:
-
-| Test | Command |
+| Test | Checks |
 |---|---|
-| `test_help_option` | `python -m rating --help` |
-| `test_uscf_option` | `python -m rating someplayer --uscf` |
-| `test_lichess_option` | `python -m rating someplayer --lichess` |
-| `test_chesscom_option` | `python -m rating someplayer --chess` |
-| `test_fide_option` | `python -m rating 1503014 --fide` |
-| `test_default_uscf` | `python -m rating someplayer` (defaults to USCF) |
-| `test_invalid_option` | `python -m rating someplayer --invalid` (expects non-zero exit) |
+| `unknown_players_have_no_ratings` | an unknown player on USCF, Lichess and Chess.com |
+| `known_players_are_found` | one real profile on each of the four platforms |
 
-Not covered by system tests, but exercised by unit tests instead:
-
-- the `rating config` subcommand (see `test_rating_application.py`)
-- USCF name-to-member-ID resolution via fuzzy search, including the
-  `AmbiguousUSCFPlayerError` multi-match path (see `test_uscf.py`)
-
-## Adding a new system test
-
-Mark it with `@pytest.mark.system` and use `subprocess.run` to invoke the CLI:
-
-```python
-@pytest.mark.system
-def test_new_platform():
-    result = subprocess.run(
-        ['python', '-m', 'rating', 'someuser', '--platform'],
-        capture_output=True, text=True,
-    )
-    assert result.returncode == 0
-```
+Argument handling, `rating config`, output formats and USCF name resolution are
+covered without the network by `tests/cli.rs` and the adapter unit tests.

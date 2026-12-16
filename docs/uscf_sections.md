@@ -1,7 +1,7 @@
 # USCF Sections Schema
 
 This document describes the inferred schema of the sample USCF sections payload
-stored in [tests/testdata/sections.json](/home/saspeh/dev/python/chess-rating/tests/testdata/sections.json).
+stored in [tests/testdata/sections.json](../tests/testdata/sections.json).
 
 The payload appears to be a paginated response where each item represents one
 event section played by a member, along with one or more rating updates derived
@@ -107,48 +107,52 @@ Observed fields:
 
 Observed values in the sample include `DC`, `NC`, `PA`, and `VA`.
 
-## Python TypedDict Sketch
+## Rust Type Sketch
 
-```python
-from typing import Literal, TypedDict
+The full payload. The adapter deserializes only the fields it uses.
 
+```rust
+#[serde(rename_all = "camelCase")]
+struct SectionsResponse {
+    offset: u32,
+    page_size: u32,
+    has_previous_page: bool,
+    has_next_page: bool,
+    items: Vec<SectionItem>,
+}
 
-class EventSummary(TypedDict):
-    id: str
-    name: str
-    startDate: str
-    endDate: str
-    stateCode: str
+#[serde(rename_all = "camelCase")]
+struct SectionItem {
+    id: String,
+    section_number: u32,
+    section_name: String,
+    start_date: String,
+    end_date: String,
+    format: String,        // "Swiss" or "RoundRobin"
+    rating_system: String, // "R" or "D"
+    rating_records: Vec<RatingRecord>,
+    event: EventSummary,
+}
 
+#[serde(rename_all = "camelCase")]
+struct RatingRecord {
+    event_id: String,
+    section_number: u32,
+    pre_rating: u32,
+    pre_rating_decimal: f64,
+    post_rating: u32,
+    post_rating_decimal: f64,
+    rating_source: String, // "R" or "Q"
+}
 
-class RatingRecord(TypedDict):
-    eventId: str
-    sectionNumber: int
-    preRating: int
-    preRatingDecimal: float
-    postRating: int
-    postRatingDecimal: float
-    ratingSource: Literal["R", "Q"]
-
-
-class SectionItem(TypedDict):
-    id: str
-    sectionNumber: int
-    sectionName: str
-    startDate: str
-    endDate: str
-    format: Literal["Swiss", "RoundRobin"]
-    ratingSystem: Literal["R", "D"]
-    ratingRecords: list[RatingRecord]
-    event: EventSummary
-
-
-class SectionsResponse(TypedDict):
-    offset: int
-    pageSize: int
-    hasPreviousPage: bool
-    hasNextPage: bool
-    items: list[SectionItem]
+#[serde(rename_all = "camelCase")]
+struct EventSummary {
+    id: String,
+    name: String,
+    start_date: String,
+    end_date: String,
+    state_code: String,
+}
 ```
 
 ## Notes

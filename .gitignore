@@ -1,15 +1,5 @@
 *.swp
-*.pyc
-*.pyo
 .vscode/
-.pytest_cache
-__pycache__
 .idea/
-.venv/
-venv/
-htmlcov/
-build/
-dist/
-*.egg-info/
-.coverage
 .codex
+/target/
