@@ -8,6 +8,10 @@ use chess_rating::cli::{self, Cli, CliError};
 use chess_rating::config;
 use clap::Parser;
 
+/// Parses the command line, runs it, and turns the outcome into an exit code.
+///
+/// Invalid command lines, `--help` and `--version` never get past
+/// `Cli::parse`, which prints the message and exits itself.
 fn main() -> ExitCode {
     match run(&Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
@@ -18,6 +22,8 @@ fn main() -> ExitCode {
     }
 }
 
+/// Wires the real adapters (config file, network, standard streams) into the
+/// command-line adapter. Tests substitute their own at this same seam.
 fn run(cli: &Cli) -> Result<(), CliError> {
     cli::run(
         cli,

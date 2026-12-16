@@ -12,19 +12,28 @@ use crate::domain::Provider;
 /// Default player identifiers for each provider.
 #[derive(Debug, Default)]
 pub struct Config {
+    /// Variable name to value. Variables with empty values are left out.
     values: HashMap<String, String>,
 }
 
+/// Why the configuration file could not be used.
 #[derive(Debug, Error)]
 pub enum ConfigError {
+    /// The platform reports no per-user configuration directory, typically
+    /// because no home directory can be found.
     #[error("cannot determine the configuration directory")]
     NoConfigDirectory,
 
+    /// The file is missing or unreadable, or is not valid UTF-8.
     #[error("cannot read configuration file {}: {source}", path.display())]
     Read { path: PathBuf, source: io::Error },
 }
 
 impl Config {
+    /// Reads and parses the file at `path`.
+    ///
+    /// Only an unreadable file is an error; lines that cannot be parsed are
+    /// ignored.
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         Ok(Self::parse(&read(path)?))
     }
@@ -46,6 +55,7 @@ impl Config {
 
     /// Parses dotenv text. Unquoted values may contain spaces, as in names.
     fn parse(text: &str) -> Self {
+        // A variable set more than once keeps its last non-empty value.
         let values = text
             .lines()
             .filter_map(parse_line)
@@ -69,6 +79,10 @@ pub fn read(path: &Path) -> Result<String, ConfigError> {
     })
 }
 
+/// Splits one dotenv line into its name and value.
+///
+/// Returns `None` for comments and for lines without an `=`. An `export `
+/// prefix is allowed, so the same file can be sourced by a shell.
 fn parse_line(line: &str) -> Option<(String, String)> {
     let line = line.trim();
     if line.starts_with('#') {
@@ -80,6 +94,8 @@ fn parse_line(line: &str) -> Option<(String, String)> {
         .split_once('=')?;
     let value = value.trim();
 
+    // A quoted value is taken literally, up to the matching quote; anything
+    // after that quote is ignored. An unterminated quote counts as unquoted.
     let quoted = ['"', '\''].into_iter().find_map(|quote| {
         let inner = value.strip_prefix(quote)?;
         inner.split_once(quote).map(|(inner, _)| inner)
@@ -92,6 +108,7 @@ fn parse_line(line: &str) -> Option<(String, String)> {
     Some((key.trim().to_string(), value.to_string()))
 }
 
+/// Parsing of the dotenv format and loading from disk.
 #[cfg(test)]
 mod tests {
     use super::*;

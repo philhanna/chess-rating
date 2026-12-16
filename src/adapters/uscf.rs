@@ -1,3 +1,8 @@
+//! US Chess adapter.
+//!
+//! A lookup by member ID takes one request, for the member's rated sections. A
+//! lookup by name first searches the members to find the ID.
+
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
@@ -7,7 +12,10 @@ use super::parsing::{encode, json_rating, parse_json};
 use crate::application::{FetchError, HttpClient, RatingSource};
 use crate::domain::{Candidate, PlayerIdentity, Provider, RatingMetadata, RatingProfile, Ratings};
 
+/// The provider this module reports in results and errors.
 const PROVIDER: Provider = Provider::Uscf;
+
+/// The root of the member endpoints.
 const MEMBERS_URL: &str = "https://ratings-api.uschess.org/api/v1/members";
 
 /// Ratings from the US Chess ratings API. The player may be a member ID or a name.
@@ -15,11 +23,13 @@ pub struct Uscf<'a> {
     http: &'a dyn HttpClient,
 }
 
+/// The envelope around a list response.
 #[derive(Deserialize)]
 struct Page<T> {
     items: Option<Vec<T>>,
 }
 
+/// A member as returned by a name search.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Member {
@@ -31,6 +41,7 @@ struct Member {
     state_rep: Option<String>,
 }
 
+/// One section of a tournament the member played in.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Section {
@@ -38,14 +49,18 @@ struct Section {
     rating_records: Option<Vec<RatingRecord>>,
 }
 
+/// A rating change resulting from a section.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RatingRecord {
+    // The rating after the section. Raw JSON, so that a missing, numeric or
+    // text value can all be handled by `json_rating`.
     #[serde(default)]
     post_rating: Value,
 }
 
 impl<'a> Uscf<'a> {
+    /// Creates a source that makes its requests through `http`.
     pub fn new(http: &'a dyn HttpClient) -> Self {
         Self { http }
     }
@@ -63,6 +78,8 @@ impl<'a> Uscf<'a> {
                 candidates: members.into_iter().map(Candidate::from).collect(),
             });
         }
+
+        // Zero or one member remains.
         Ok(members.pop())
     }
 
@@ -79,6 +96,9 @@ impl<'a> Uscf<'a> {
         let Some(section) = page.items.unwrap_or_default().into_iter().next() else {
             return Ok(None);
         };
+
+        // If the newest section lacks a date or a rating, report nothing rather
+        // than fall back to an older, out-of-date one.
         let (Some(date), Some(record)) = (
             section.end_date,
             section
@@ -93,6 +113,7 @@ impl<'a> Uscf<'a> {
             return Ok(None);
         };
 
+        // US Chess's rating is reported as the standard category.
         Ok(Some(RatingProfile {
             provider: PROVIDER,
             player: PlayerIdentity {
@@ -114,6 +135,7 @@ impl<'a> Uscf<'a> {
 
 impl RatingSource for Uscf<'_> {
     fn fetch(&self, player: &str) -> Result<Option<RatingProfile>, FetchError> {
+        // All digits means a member ID; anything else is a name to search for.
         if !player.is_empty() && player.bytes().all(|b| b.is_ascii_digit()) {
             return self.latest_rating(player, None);
         }
@@ -128,6 +150,7 @@ impl RatingSource for Uscf<'_> {
 }
 
 impl Member {
+    /// "First Last", or whichever part is present; empty if neither is.
     fn full_name(&self) -> String {
         format!("{} {}", self.first_name, self.last_name)
             .trim()
@@ -145,6 +168,7 @@ impl From<Member> for Candidate {
     }
 }
 
+/// Like [`encode`], but with spaces written as `+`.
 fn form_encode(text: &str) -> String {
     encode(text).replace("%20", "+")
 }
@@ -154,12 +178,14 @@ mod tests {
     use super::*;
     use crate::adapters::fake_http_client::FakeHttpClient;
 
+    /// Two sections, newest first; the newest has two rating records.
     const SECTIONS: &str = r#"{"items": [
         {"endDate": "2025-02-01",
          "ratingRecords": [{"postRating": 1850}, {"postRating": 1900}]},
         {"endDate": "2024-12-01", "ratingRecords": [{"postRating": 1800}]}
     ]}"#;
 
+    /// One member search result.
     const DAN: &str =
         r#"{"id": "12663913", "firstName": "Dan", "lastName": "Bock", "stateRep": "NC"}"#;
 

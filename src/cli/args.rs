@@ -1,7 +1,14 @@
+//! The command-line syntax.
+//!
+//! Note that clap turns `///` comments on arguments and subcommands into help
+//! text, so notes meant only for developers use `//`.
+
 use clap::{ArgAction, Args, Parser, Subcommand};
 
 use crate::domain::{Category, Provider};
 
+// The parsed command line. The `command` attribute below lets `rating config`
+// stand alone, without the provider flag that a lookup requires.
 /// Fetches and prints a player's chess rating from USCF, FIDE, Lichess, or Chess.com.
 #[derive(Debug, Parser)]
 #[command(
@@ -12,6 +19,7 @@ use crate::domain::{Category, Provider};
     disable_help_subcommand = true
 )]
 pub struct Cli {
+    // Present only for subcommands; a plain lookup has none.
     #[command(subcommand)]
     pub(super) command: Option<Command>,
 
@@ -32,9 +40,11 @@ pub struct Cli {
     #[arg(long)]
     pub(super) verbose: bool,
 
+    // Which rating to print: at most one of these.
     #[command(flatten)]
     category: CategoryFlags,
 
+    // Where to look: exactly one of these.
     #[command(flatten)]
     provider: ProviderFlags,
 }
@@ -45,6 +55,7 @@ pub(super) enum Command {
     Config,
 }
 
+// Mutually exclusive switches for the rating category.
 #[derive(Debug, Args)]
 #[group(multiple = false)]
 struct CategoryFlags {
@@ -69,6 +80,7 @@ struct CategoryFlags {
     correspondence: bool,
 }
 
+// Mutually exclusive, mandatory switches for the provider.
 #[derive(Debug, Args)]
 #[group(required = true, multiple = false)]
 struct ProviderFlags {
@@ -114,6 +126,8 @@ impl Cli {
             flags.bullet,
             flags.correspondence,
         ];
+
+        // `chosen` is listed in the same order as `Category::ALL`.
         Category::ALL
             .into_iter()
             .zip(chosen)
@@ -127,6 +141,7 @@ mod tests {
 
     use super::*;
 
+    // Clap checks for conflicting or malformed definitions.
     #[test]
     fn definition_is_consistent() {
         Cli::command().debug_assert();

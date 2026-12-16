@@ -9,9 +9,11 @@ use clap::Parser;
 use clap::error::ErrorKind;
 use tempfile::TempDir;
 
+/// A configuration file with a default player for every provider.
 const CONFIG: &str = "USCF_DEFAULT_USER=111\nLICHESS_DEFAULT_USER=lichess-default\n\
     CHESS_DEFAULT_USER=chess-default\nFIDE_DEFAULT_USER=222\n";
 
+/// A Lichess response with a distinct rating in each category.
 const LICHESS: &str = r#"{"id": "pehanna", "username": "pehanna", "perfs": {
     "classical": {"games": 1, "rating": 1500}, "rapid": {"games": 1, "rating": 1450},
     "blitz": {"games": 1, "rating": 1400}, "bullet": {"games": 1, "rating": 1350},
@@ -19,7 +21,10 @@ const LICHESS: &str = r#"{"id": "pehanna", "username": "pehanna", "perfs": {
 
 /// Answers every request with the same body, or fails it.
 struct StubHttp {
+    /// The body to return; `None` makes every request a 404.
     body: Option<&'static str>,
+
+    /// The URLs requested, in order.
     requests: RefCell<Vec<String>>,
 }
 
@@ -35,6 +40,7 @@ impl HttpClient for StubHttp {
     }
 }
 
+/// Everything observable about one run of the command line.
 struct Outcome {
     result: Result<(), CliError>,
     out: String,
@@ -42,6 +48,8 @@ struct Outcome {
     requests: Vec<String>,
 }
 
+/// Runs `rating` with `args` in a temporary directory. A `config` of `None`
+/// means there is no configuration file.
 fn run(args: &[&str], config: Option<&str>, body: Option<&'static str>) -> Outcome {
     let directory = TempDir::new().unwrap();
     let path = directory.path().join(".env");
@@ -103,6 +111,7 @@ fn uses_the_configured_player_unless_one_is_given() {
 
 #[test]
 fn renders_json() {
+    // `-v` is an alias for JSON output, not short for `--verbose`.
     for flag in ["-j", "-v", "--json"] {
         let outcome = run(&["-l", flag], Some(CONFIG), Some(LICHESS));
 

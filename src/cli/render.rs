@@ -20,6 +20,9 @@ pub(super) fn text(profile: &RatingProfile) -> String {
         format!("player_id={}", profile.player.id),
         format!("display_name={}", profile.player.display_name),
     ];
+
+    // Canonical categories first, in display order, then the extras, which are
+    // listed even when unrated.
     lines.extend(Category::ALL.into_iter().filter_map(|category| {
         let value = profile.ratings.get(category)?;
         Some(format!("{}={value}", category.name()))
@@ -37,6 +40,7 @@ pub(super) fn text(profile: &RatingProfile) -> String {
     lines.join("\n")
 }
 
+/// A single rating as text.
 pub(super) fn rating(value: Option<u32>) -> String {
     value.map_or_else(|| "Not rated".to_string(), |value| value.to_string())
 }

@@ -16,20 +16,26 @@ use crate::application::{FetchError, HttpClient};
 use crate::config::{self, Config, ConfigError};
 use crate::domain::{Candidate, Provider};
 
+/// Anything that makes the command fail.
 #[derive(Debug, Error)]
 pub enum CliError {
+    /// The configuration file could not be used.
     #[error(transparent)]
     Config(#[from] ConfigError),
 
+    /// No player was named, and there is no default; holds the variable name.
     #[error("no player given and {0} is not set in the configuration file")]
     NoPlayer(&'static str),
 
+    /// The lookup failed in a way that is reported as an error.
     #[error(transparent)]
     Fetch(#[from] FetchError),
 
+    /// The profile could not be serialized.
     #[error(transparent)]
     Json(#[from] serde_json::Error),
 
+    /// Output could not be written.
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -49,8 +55,11 @@ pub fn run(
         return show_config(config_path, out);
     }
 
+    // The file is loaded even when a player is given, so it must exist.
     let provider = cli.provider();
     let config = Config::load(config_path)?;
+
+    // A player on the command line, unless empty, overrides the default.
     let player = cli
         .player
         .as_deref()
@@ -58,6 +67,8 @@ pub fn run(
         .or_else(|| config.default_player(provider))
         .ok_or(CliError::NoPlayer(Config::key(provider)))?;
 
+    // HTTP failures fall through to "no ratings"; an ambiguous name is answered
+    // with the list of choices; anything else is a real error.
     let profile = match rating_source(provider, http).fetch(player) {
         Ok(profile) => profile,
         Err(FetchError::Http(error)) => {
@@ -70,6 +81,8 @@ pub fn run(
         Err(error) => return Err(error.into()),
     };
 
+    // JSON takes precedence over verbose text, and both show every category,
+    // so the category flags matter only for the single-rating output.
     match profile {
         None => writeln!(out, "No ratings found for \"{player}\"")?,
         Some(profile) if cli.json => writeln!(out, "{}", render::json(&profile)?)?,
@@ -93,6 +106,7 @@ fn show_config(path: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     Ok(())
 }
 
+/// Prints the members matching a name, and how to choose one of them.
 fn list_candidates(
     provider: Provider,
     query: &str,

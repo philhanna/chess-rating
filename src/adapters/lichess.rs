@@ -1,3 +1,5 @@
+//! Lichess adapter.
+
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
@@ -7,6 +9,7 @@ use super::parsing::{encode, json_rating, parse_json, snake_case};
 use crate::application::{FetchError, HttpClient, RatingSource};
 use crate::domain::{PlayerIdentity, Provider, RatingMetadata, RatingProfile, Ratings};
 
+/// The provider this module reports in results and errors.
 const PROVIDER: Provider = Provider::Lichess;
 
 /// Ratings from the Lichess user API.
@@ -14,14 +17,22 @@ pub struct Lichess<'a> {
     http: &'a dyn HttpClient,
 }
 
+/// The parts of the user response that are used.
 #[derive(Deserialize)]
 struct User {
+    /// The lowercase account identifier.
     id: Option<String>,
+
+    /// The account name with its original capitalization.
     username: Option<String>,
+
+    /// Performance records keyed by category. Their shapes vary, so they are
+    /// left as raw JSON.
     perfs: Map<String, Value>,
 }
 
 impl<'a> Lichess<'a> {
+    /// Creates a source that makes its requests through `http`.
     pub fn new(http: &'a dyn HttpClient) -> Self {
         Self { http }
     }
@@ -40,6 +51,9 @@ impl RatingSource for Lichess<'_> {
             let Some(value) = perf.get("rating").filter(|_| played) else {
                 continue;
             };
+
+            // Entries without a game count or rating were skipped above; the rest are
+            // sorted into canonical categories and extras.
             let rating = json_rating(PROVIDER, value)?;
             match category.as_str() {
                 "classical" => ratings.standard = rating,
@@ -74,6 +88,7 @@ mod tests {
     use super::*;
     use crate::adapters::fake_http_client::FakeHttpClient;
 
+    /// Looks up a player against a canned response body.
     fn fetch(body: &str) -> Result<Option<RatingProfile>, FetchError> {
         Lichess::new(&FakeHttpClient::new(&[Some(body)])).fetch("fallback")
     }

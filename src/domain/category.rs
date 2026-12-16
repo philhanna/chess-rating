@@ -1,10 +1,21 @@
+//! Time-control categories.
+
 /// The canonical rating categories shared by all providers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
+    /// Slow, over-the-board style play; Lichess calls it "classical".
     Standard,
+
+    /// Faster than standard but slower than blitz.
     Rapid,
+
+    /// Fast games of a few minutes per side.
     Blitz,
+
+    /// The fastest games.
     Bullet,
+
+    /// Games played over days; Chess.com calls it "daily".
     Correspondence,
 }
 
@@ -18,6 +29,7 @@ impl Category {
         Self::Correspondence,
     ];
 
+    /// The lowercase name used as a key in output.
     pub fn name(self) -> &'static str {
         match self {
             Self::Standard => "standard",

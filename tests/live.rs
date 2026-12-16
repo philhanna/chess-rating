@@ -5,6 +5,7 @@
 
 use std::process::{Command, Output};
 
+/// Runs the built `rating` binary.
 fn rating(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_rating"))
         .args(args)

@@ -1,3 +1,5 @@
+//! The real network implementation of the HTTP port.
+
 use std::time::Duration;
 
 use ureq::Agent;
@@ -8,14 +10,17 @@ use crate::application::{HttpClient, HttpError};
 /// User-Agent with 403 Forbidden.
 const USER_AGENT: &str = "chess-rating-client";
 
+/// The limit on a whole request, from connecting to reading the body.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// [`HttpClient`] backed by `ureq`.
 pub struct UreqHttpClient {
+    /// Holds the configuration and reuses connections between requests.
     agent: Agent,
 }
 
 impl UreqHttpClient {
+    /// Creates a client with this application's User-Agent and timeout.
     pub fn new() -> Self {
         let config = Agent::config_builder()
             .user_agent(USER_AGENT)
@@ -35,6 +40,8 @@ impl Default for UreqHttpClient {
 
 impl HttpClient for UreqHttpClient {
     fn get(&self, url: &str) -> Result<String, HttpError> {
+        // `ureq` treats 4xx and 5xx statuses as errors; keep those apart from
+        // failures to communicate at all.
         self.agent
             .get(url)
             .call()
@@ -68,6 +75,8 @@ mod tests {
             let (mut stream, _) = listener.accept().unwrap();
             let mut reader = BufReader::new(stream.try_clone().unwrap());
             let mut request = String::new();
+
+            // Read headers up to the blank line, which is just "\r\n" (2 bytes).
             while reader.read_line(&mut request).unwrap() > 2 {}
             stream.write_all(response.as_bytes()).unwrap();
             request

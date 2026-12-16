@@ -1,3 +1,5 @@
+//! The platforms ratings can be fetched from.
+
 use serde::Serialize;
 
 use super::Category;
@@ -6,9 +8,16 @@ use super::Category;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
+    /// The United States Chess Federation (US Chess).
     Uscf,
+
+    /// lichess.org.
     Lichess,
+
+    /// chess.com.
     ChessCom,
+
+    /// The International Chess Federation.
     Fide,
 }
 

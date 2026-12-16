@@ -17,13 +17,18 @@ pub fn new_rating(
     score: f64,
     opponents: &[u32],
 ) -> Option<i64> {
+    // The rating the calculation starts from.
     let old = match old_rating {
         Some(rating) => f64::from(rating),
         None if prior_games == 0 => seed_rating(age),
         None => return None,
     };
+
+    // Each opponent's rating stands for one game in this event.
     let games = opponents.len();
 
+    // Provisional players: average the old rating with this event's
+    // performance rating, weighting each by its number of games.
     if prior_games <= PROVISIONAL_GAMES {
         let prior = f64::from(prior_games);
         let total = prior + games as f64;
@@ -45,6 +50,8 @@ pub fn new_rating(
         return Some(js_round(rating));
     }
 
+    // Established players: move by K times the amount the score beat or missed
+    // expectation, plus any bonus for an unusually good result.
     let expected = expected_score(old, opponents);
     let k = compute_k(old, prior_games, games, dual);
     let rating = old + k * (score - expected) + compute_bonus(score, expected, k, games);
@@ -59,6 +66,8 @@ pub fn new_rating(
 /// Established players use the logistic expectation; others use a linear one
 /// capped at 400 points either side.
 pub fn performance_rating(established: bool, score: f64, opponents: &[u32]) -> i64 {
+    // A zero or perfect score has no finite logistic solution, so it is always
+    // treated with the linear model and then adjusted below.
     let count = opponents.len() as f64;
     let extreme = score.abs() < 0.001 || (count - score).abs() < 0.001;
     let established = established && !extreme;
@@ -66,6 +75,9 @@ pub fn performance_rating(established: bool, score: f64, opponents: &[u32]) -> i
     // Bisect for the rating whose expected score equals the actual score.
     let (mut low, mut high) = (0.0_f64, 4000.0_f64);
     let (mut previous, mut estimate) = (0.0_f64, 4000.0_f64);
+
+    // Stop once successive estimates agree to within a tenth of a point. The
+    // search stays between 0 and 4000.
     while (estimate - previous).abs() > 0.1 {
         let expected = if established {
             expected_score(estimate, opponents)
@@ -85,6 +97,9 @@ pub fn performance_rating(established: bool, score: f64, opponents: &[u32]) -> i
         }
     }
 
+    // The linear model is flat beyond 400 points, so many ratings fit a zero or
+    // perfect score. Pin it to 400 below the weakest opponent (but at least
+    // 100), or 400 above the strongest (but at most 2700).
     if !established {
         if score.abs() < 0.001 {
             let weakest = opponents.iter().min().map_or(4000.0, |&r| f64::from(r));
@@ -105,6 +120,7 @@ pub fn display_k(
     dual: bool,
     games: usize,
 ) -> Option<f64> {
+    // An unrated player has no K-factor.
     let old = f64::from(old_rating?);
     (prior_games > PROVISIONAL_GAMES)
         .then(|| two_decimals(compute_k(old, prior_games, games, dual)))
@@ -144,6 +160,8 @@ fn expected_score(rating: f64, opponents: &[u32]) -> f64 {
 
 /// The effective K-factor; `dual` applies the dual-rating reduction.
 fn compute_k(old_rating: f64, prior_games: u32, games: usize, dual: bool) -> f64 {
+    // The "effective number of games" behind the old rating: a cap that grows
+    // with the rating up to 50, and never more than the games actually played.
     let effective_prior = if old_rating < 2355.0 {
         50.0 / (0.662 + (2569.0 - old_rating).powi(2) * 0.000_007_39).sqrt()
     } else {
@@ -151,8 +169,11 @@ fn compute_k(old_rating: f64, prior_games: u32, games: usize, dual: bool) -> f64
     }
     .min(f64::from(prior_games));
 
+    // The more games behind a rating, the less one event moves it.
     let k = 800.0 / (effective_prior + games as f64);
 
+    // Dual-rated events move strong players less: the multiplier falls
+    // linearly from 1 at 2200 to 1/4 at 2500 and above.
     match old_rating {
         _ if !dual => k,
         r if r < 2200.0 => k,
@@ -161,6 +182,10 @@ fn compute_k(old_rating: f64, prior_games: u32, games: usize, dual: bool) -> f64
     }
 }
 
+/// Extra points for beating expectation by a wide margin.
+///
+/// Only the gain above a threshold counts, and the threshold grows with the
+/// square root of the number of games. Events under three games earn nothing.
 fn compute_bonus(score: f64, expected: f64, k: f64, games: usize) -> f64 {
     if games < 3 {
         return 0.0;
@@ -174,10 +199,14 @@ fn js_round(value: f64) -> i64 {
     (value + 0.5).floor() as i64
 }
 
+/// Expected score of one game under the provisional model, where `difference`
+/// is the player's rating minus the opponent's. It runs from 0 at 400 points
+/// below to 1 at 400 points above.
 fn linear_expectation(difference: f64) -> f64 {
     (0.5 + difference / 800.0).clamp(0.0, 1.0)
 }
 
+/// Rounds to two decimal places, for display.
 fn two_decimals(value: f64) -> f64 {
     js_round(100.0 * value) as f64 / 100.0
 }
@@ -187,6 +216,7 @@ mod tests {
     // Expected values were produced by the original Python implementation.
     use super::*;
 
+    /// Opponent ratings shared by the tests.
     const FIELD: [u32; 4] = [1500, 1600, 1400, 1700];
 
     #[test]

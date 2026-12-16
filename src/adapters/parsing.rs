@@ -14,6 +14,7 @@ const RESERVED: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'_')
     .remove(b'~');
 
+/// Deserializes a response body, reporting failure against `provider`.
 pub(super) fn parse_json<T: DeserializeOwned>(
     provider: Provider,
     body: &str,
@@ -24,8 +25,11 @@ pub(super) fn parse_json<T: DeserializeOwned>(
 /// Converts a JSON rating, which may be missing, numeric or text.
 pub(super) fn json_rating(provider: Provider, value: &Value) -> Result<Option<u32>, FetchError> {
     match value {
+        // Indexing a missing key in a `Value` also yields `Null`.
         Value::Null => Ok(None),
         Value::String(text) => text_rating(provider, text),
+
+        // Anything else must be a whole, non-negative number that fits.
         other => other
             .as_u64()
             .and_then(|n| u32::try_from(n).ok())
@@ -45,6 +49,7 @@ pub(super) fn text_rating(provider: Provider, text: &str) -> Result<Option<u32>,
         .map_err(|_| invalid(provider, format!("invalid rating \"{text}\"")))
 }
 
+/// Builds the error for a response that cannot be understood.
 pub(super) fn invalid(provider: Provider, reason: impl Into<String>) -> FetchError {
     FetchError::InvalidResponse {
         provider,
@@ -54,14 +59,17 @@ pub(super) fn invalid(provider: Provider, reason: impl Into<String>) -> FetchErr
 
 /// Converts a provider's category name, such as `ultraBullet`, to snake_case.
 pub(super) fn snake_case(name: &str) -> String {
+    // `previous` is the last input character, used to spot camelCase humps.
     let mut result = String::new();
     let mut previous: Option<char> = None;
     for c in name.chars() {
+        // A run of other characters becomes one underscore, never a leading one.
         if !c.is_ascii_alphanumeric() {
             if !result.is_empty() && !result.ends_with('_') {
                 result.push('_');
             }
         } else {
+            // An uppercase letter after a lowercase letter or digit starts a word.
             let camel_boundary = c.is_ascii_uppercase()
                 && previous.is_some_and(|p| p.is_ascii_lowercase() || p.is_ascii_digit());
             if camel_boundary {

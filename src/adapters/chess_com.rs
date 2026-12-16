@@ -1,3 +1,5 @@
+//! Chess.com adapter.
+
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
@@ -6,6 +8,7 @@ use super::parsing::{encode, json_rating, parse_json, snake_case};
 use crate::application::{FetchError, HttpClient, RatingSource};
 use crate::domain::{PlayerIdentity, Provider, RatingMetadata, RatingProfile, Ratings};
 
+/// The provider this module reports in results and errors.
 const PROVIDER: Provider = Provider::ChessCom;
 
 /// Ratings from the Chess.com public stats API.
@@ -14,6 +17,7 @@ pub struct ChessCom<'a> {
 }
 
 impl<'a> ChessCom<'a> {
+    /// Creates a source that makes its requests through `http`.
     pub fn new(http: &'a dyn HttpClient) -> Self {
         Self { http }
     }
@@ -24,6 +28,7 @@ impl RatingSource for ChessCom<'_> {
         let url = format!("https://api.chess.com/pub/player/{}/stats", encode(player));
         let stats: Map<String, Value> = parse_json(PROVIDER, &self.http.get(&url)?)?;
 
+        // The response is an object with one section per kind of activity.
         let mut ratings = Ratings::default();
         let mut extras = BTreeMap::new();
         for (key, section) in &stats {
@@ -32,6 +37,8 @@ impl RatingSource for ChessCom<'_> {
             else {
                 continue;
             };
+
+            // Unrecognized chess_* categories, such as chess960, are kept as extras.
             let rating = json_rating(PROVIDER, &last["rating"])?;
             match category {
                 "rapid" => ratings.rapid = rating,
@@ -44,6 +51,7 @@ impl RatingSource for ChessCom<'_> {
             }
         }
 
+        // The stats endpoint has no player details, so echo what was asked for.
         Ok(Some(RatingProfile {
             provider: PROVIDER,
             player: PlayerIdentity {
@@ -65,6 +73,7 @@ mod tests {
     use super::*;
     use crate::adapters::fake_http_client::FakeHttpClient;
 
+    /// Looks up a player against a canned response body.
     fn fetch(body: &str) -> Result<Option<RatingProfile>, FetchError> {
         ChessCom::new(&FakeHttpClient::new(&[Some(body)])).fetch("someplayer")
     }
